@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GRADAR – Garmin Radar Control</title>
+    <link rel="stylesheet" href="/static/css/radar.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Top bar -->
+        <header id="top-bar">
+            <div class="bar-left">
+                <span class="app-title">GRADAR</span>
+                <span class="app-subtitle">GMR18 RADAR CONTROL</span>
+            </div>
+            <div class="bar-center">
+                <span id="radar-state-badge" class="state-badge state-off">OFF</span>
+            </div>
+            <div class="bar-right">
+                <span id="connection-indicator" class="conn-indicator disconnected">
+                    <span class="conn-dot"></span>
+                    <span class="conn-text">DISCONNECTED</span>
+                </span>
+            </div>
+        </header>
+
+        <!-- Main content -->
+        <div id="main-content">
+            <!-- Radar scope -->
+            <div id="radar-scope-container">
+                <canvas id="radar-canvas"></canvas>
+                <div id="range-label" class="overlay-label">1.0 NM</div>
+            </div>
+
+            <!-- Controls panel -->
+            <aside id="controls-panel">
+                <div class="panel-section">
+                    <h3>TRANSMITTER</h3>
+                    <div class="control-row">
+                        <button id="btn-tx-on" class="btn btn-action">TX ON</button>
+                        <button id="btn-tx-off" class="btn btn-danger">TX OFF</button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>RANGE</h3>
+                    <div class="control-row">
+                        <select id="sel-range" class="ctrl-select">
+                            <option value="0.125">1/8 NM</option>
+                            <option value="0.25">1/4 NM</option>
+                            <option value="0.5">1/2 NM</option>
+                            <option value="0.75">3/4 NM</option>
+                            <option value="1.0" selected>1 NM</option>
+                            <option value="1.5">1.5 NM</option>
+                            <option value="2.0">2 NM</option>
+                            <option value="3.0">3 NM</option>
+                            <option value="4.0">4 NM</option>
+                            <option value="6.0">6 NM</option>
+                            <option value="8.0">8 NM</option>
+                            <option value="12.0">12 NM</option>
+                            <option value="16.0">16 NM</option>
+                            <option value="24.0">24 NM</option>
+                            <option value="36.0">36 NM</option>
+                            <option value="48.0">48 NM</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>GAIN</h3>
+                    <div class="control-row">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-gain-auto"> AUTO
+                        </label>
+                    </div>
+                    <div class="control-row">
+                        <input type="range" id="rng-gain" class="ctrl-slider" min="0" max="100" value="50">
+                        <span id="lbl-gain-val" class="slider-value">50</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>SEA CLUTTER</h3>
+                    <div class="control-row">
+                        <select id="sel-sea-mode" class="ctrl-select">
+                            <option value="0">OFF</option>
+                            <option value="1">33%</option>
+                            <option value="2">67%</option>
+                            <option value="3">100%</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>RAIN CLUTTER</h3>
+                    <div class="control-row">
+                        <input type="range" id="rng-rain" class="ctrl-slider" min="0" max="100" value="0">
+                        <span id="lbl-rain-val" class="slider-value">0</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>FILTERS</h3>
+                    <div class="control-row">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-ftc"> FTC
+                        </label>
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-crosstalk"> CROSSTALK REJECT
+                        </label>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>DOME</h3>
+                    <div class="control-row">
+                        <label class="ctrl-label">Offset</label>
+                        <input type="number" id="num-dome-offset" class="ctrl-number" value="0" min="-180" max="180">
+                    </div>
+                    <div class="control-row">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-dome-fast"> HIGH SPEED (36 RPM)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>TIMED TRANSMIT</h3>
+                    <div class="control-row">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="chk-tt-enable"> ENABLED
+                        </label>
+                    </div>
+                    <div class="control-row">
+                        <label class="ctrl-label">TX min</label>
+                        <input type="number" id="num-tt-tx" class="ctrl-number" value="1" min="1" max="60">
+                    </div>
+                    <div class="control-row">
+                        <label class="ctrl-label">Standby min</label>
+                        <input type="number" id="num-tt-standby" class="ctrl-number" value="5" min="1" max="60">
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Status bar -->
+        <footer id="status-bar">
+            <span id="status-text">Initializing…</span>
+            <span id="warmup-text"></span>
+        </footer>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+    <script src="/static/js/radar.js"></script>
+</body>
+</html>
