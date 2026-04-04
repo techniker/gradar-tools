@@ -11,8 +11,12 @@ __pycache__/
 dist/
 build/
 
-# Claude
+# Claude / AI
 .claude/
+.claude.*
+CLAUDE.md
+.remember/
+docs/superpowers/
 
 # IDE
 .vscode/
