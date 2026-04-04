@@ -4,12 +4,37 @@ A Python Flask application that communicates with a Garmin GMR18 radar scanner v
 
 ## Features
 
-- Real-time radar scope with bearing circle, range rings, sweep line animation, and target display
-- Full control of all radar settings (TX, range, gain, sea/rain clutter, FTC, crosstalk, dome offset/speed, timed transmit)
-- Multi-user support – multiple browsers can view and control the radar simultaneously
-- Resilient WebSocket communication with automatic reconnection and long-polling fallback
+### Radar Display
+- Real-time polar radar scope with phosphor persistence decay (like a real CRT radar)
+- 360° compass rose with tick marks at 1°/5°/10° intervals, 3-digit bearing labels every 10°
+- Range rings with distance labels
+- Sweep line tracks the live antenna position
+- Customizable scan color, brightness, persistence speed, and trail timeout
+- High-performance ImageData renderer with pre-computed polar→cartesian LUT
+
+### Radar Control
+- Full control of all GMR18 hardware settings:
+  - Transmitter on/off
+  - Range (16 steps: 1/8 NM to 48 NM)
+  - Gain (auto/manual with level)
+  - Sea clutter (4 preset modes with correct protocol level bytes)
+  - Rain clutter (level)
+  - FTC filter, crosstalk reject
+  - Dome offset and speed (24/30 RPM)
+  - Timed transmit (mode, TX minutes, standby minutes)
+- Live settings sync – GUI always reflects actual radar state from scanline metadata
+- Anti-stutter lockout prevents server updates from fighting with user input
+
+### Data Recording
+- Record radar data to CSV with one sample per sweep (~2 Hz)
+- Captures: timestamp, radar state, antenna angle, all settings, return statistics (total/max/mean), strongest spoke
+- Start/stop recording from the UI, download as timestamped CSV file
+
+### Architecture
+- Multi-user support – multiple browsers can view and control simultaneously
+- Resilient WebSocket communication (Socket.IO) with automatic reconnection and long-polling fallback
+- Settings persistence via localStorage – UI remembers last-known state across page loads
 - Works directly on port 5004 or behind an nginx reverse proxy
-- Modular architecture for future expansion
 
 ## Requirements
 

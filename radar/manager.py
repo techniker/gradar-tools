@@ -104,22 +104,30 @@ class RadarManager:
 
     def _handle_scanline(self, pkt: proto.ScanlinePacket):
         with self._lock:
-            # Update settings from scanline metadata
-            self.settings["range_meters"] = pkt.range_meters
-            self.settings["display_meters"] = pkt.display_meters
-            self.settings["range_nm"] = round(proto.range_meters_to_nm(pkt.range_meters), 3)
-            self.settings["gain_level"] = pkt.gain_level
-            self.settings["gain_mode"] = pkt.gain_mode
-            self.settings["sea_clutter_level"] = pkt.sea_clutter_level
-            self.settings["sea_clutter_mode"] = pkt.sea_clutter_mode
-            self.settings["rain_clutter"] = pkt.rain_clutter
-            self.settings["dome_offset"] = pkt.dome_offset
-            self.settings["ftc_mode"] = pkt.ftc_mode
-            self.settings["crosstalk"] = pkt.crosstalk
-            self.settings["timed_transmit_mode"] = pkt.timed_transmit_mode
-            self.settings["timed_transmit_tx"] = pkt.timed_transmit_tx
-            self.settings["timed_transmit_standby"] = pkt.timed_transmit_standby
-            self.settings["dome_speed"] = pkt.dome_speed
+            # Build new settings from scanline metadata
+            new_settings = {
+                "range_meters": pkt.range_meters,
+                "display_meters": pkt.display_meters,
+                "range_nm": round(proto.range_meters_to_nm(pkt.range_meters), 3),
+                "gain_level": pkt.gain_level,
+                "gain_mode": pkt.gain_mode,
+                "sea_clutter_level": pkt.sea_clutter_level,
+                "sea_clutter_mode": pkt.sea_clutter_mode,
+                "rain_clutter": pkt.rain_clutter,
+                "dome_offset": pkt.dome_offset,
+                "ftc_mode": pkt.ftc_mode,
+                "crosstalk": pkt.crosstalk,
+                "timed_transmit_mode": pkt.timed_transmit_mode,
+                "timed_transmit_tx": pkt.timed_transmit_tx,
+                "timed_transmit_standby": pkt.timed_transmit_standby,
+                "dome_speed": pkt.dome_speed,
+            }
+
+            # Detect settings changes and notify clients
+            settings_changed = any(
+                self.settings.get(k) != v for k, v in new_settings.items()
+            )
+            self.settings.update(new_settings)
 
             # Resize buffer if scan_length changed
             if pkt.scan_length != self._range_bins and pkt.scan_length > 0:
@@ -151,6 +159,15 @@ class RadarManager:
             if not self.radar_connected:
                 self.radar_connected = True
 
+            # If we're receiving scanlines, the radar must be transmitting.
+            # Update state if it hasn't been set by a status packet yet.
+            if self.radar_state in (proto.RadarState.OFF, proto.RadarState.STANDBY):
+                self.radar_state = proto.RadarState.TX_ACTIVE
+                settings_changed = True  # force full status push on state change
+
+            if settings_changed:
+                self._notify("settings", {"settings": dict(self.settings)})
+
             # Notify at the end of each 2° packet (every ~5.6ms at 24 rpm)
             self._notify("scanline", {
                 "angle": self.antenna_angle,
@@ -165,6 +182,12 @@ class RadarManager:
         self.scanner_state = pkt.scanner_state
         self.warmup_countdown = pkt.warmup_countdown
 
+        # Receiving any packet means the radar is connected
+        if not self.radar_connected:
+            self.radar_connected = True
+
+        self._last_data_time = time.time()
+
         # Map scanner state → radar state
         state_map = {
             proto.ScannerState.WARMUP: proto.RadarState.WARMUP,
@@ -175,7 +198,11 @@ class RadarManager:
             proto.ScannerState.TIMED_TX_ACTIVE: proto.RadarState.TT_TX_ACTIVE,
             proto.ScannerState.TIMED_TX_SPINUP: proto.RadarState.TT_SPINUP,
         }
-        self.radar_state = state_map.get(pkt.scanner_state, proto.RadarState.OFF)
+        new_state = state_map.get(pkt.scanner_state)
+        if new_state is None:
+            log.warning("Unknown scanner_state: %d", pkt.scanner_state)
+            new_state = proto.RadarState.STANDBY
+        self.radar_state = new_state
 
         if changed:
             self._notify("status", self.get_status())
@@ -205,10 +232,21 @@ class RadarManager:
             return self.scan_data.tobytes()
 
     def get_sweep_dimensions(self) -> Dict[str, int]:
-        return {
-            "num_spokes": NUM_SPOKES,
-            "range_bins": self._range_bins,
-        }
+        with self._lock:
+            return {
+                "num_spokes": NUM_SPOKES,
+                "range_bins": self._range_bins,
+            }
+
+    def get_sweep_snapshot(self) -> tuple:
+        """Return (dimensions_dict, sweep_bytes) atomically."""
+        with self._lock:
+            dims = {
+                "num_spokes": NUM_SPOKES,
+                "range_bins": self._range_bins,
+            }
+            data = self.scan_data.tobytes()
+        return dims, data
 
     # ------------------------------------------------------------------
     # Command pass-through

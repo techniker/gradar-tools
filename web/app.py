@@ -54,8 +54,7 @@ def create_app(config=None) -> tuple:
         while True:
             time.sleep(0.5)
             if radar.radar_connected:
-                dims = radar.get_sweep_dimensions()
-                sweep = radar.get_full_sweep()
+                dims, sweep = radar.get_sweep_snapshot()
                 encoded = base64.b64encode(sweep).decode("ascii")
                 socketio.emit(
                     "radar:sweep",

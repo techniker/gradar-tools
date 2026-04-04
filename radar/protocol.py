@@ -118,7 +118,7 @@ class ScanlinePacket:
     timed_transmit_mode: int
     timed_transmit_tx: int
     timed_transmit_standby: int
-    dome_speed: int             # 0=24rpm, 1=36rpm
+    dome_speed: int             # 0=24rpm, 1=30rpm
     line_data: bytes            # raw return data (4 * scan_length bytes)
 
 
@@ -155,73 +155,98 @@ def parse_packet(data: bytes) -> Optional[object]:
     return None
 
 
-# Scanline header layout (all little-endian):
-#   0: frame_type        u32
-#   4: scan_length_bytes  u32
-#   8: angle             u16
-#  10: (padding)         u16
-#  12: range_meters      u32
-#  16: display_meters    u32
-#  20: gain_level        u16
-#  22: gain_mode         u16
-#  24: sea_clutter_level u16
-#  26: sea_clutter_mode  u16
-#  28: rain_clutter      u16
-#  30: dome_offset       i16
-#  32: ftc_mode          u8
-#  33: crosstalk         u8
-#  34: tt_mode           u8
-#  35: tt_tx             u8
-#  36: tt_standby        u8
-#  37: dome_speed        u8
-#  38: (reserved)        u16  -- align to 40
-# Data begins at offset 40.
+# Scanline header layout (from gradar_pi radar_scanline_pkt, all little-endian):
+#   0: packet_type          u32
+#   4: len1                 u32   (remaining packet length after first 8 bytes)
+#   8: angle                u16   (0-358 in 2° steps)
+#  10: scan_length_bytes    u16   (TOTAL data bytes for all 4 sub-scans)
+#  12: display_meters       u32
+#  16: range_meters         u32
+#  20: gain_level[4]        u8×4  ([0]=level, [1]=mode)
+#  24: sea_clutter[4]       u8×4  ([0]=level, [1]=mode)
+#  28: rain_clutter[4]      u8×4  ([0]=level)
+#  32: dome_offset          i16
+#  34: ftc_mode             u8
+#  35: crosstalk_onoff      u8
+#  36: fills[2]             u16×2
+#  40: timed_transmit[4]    u8×4  ([0]=mode, [1]=tx_min, [2]=standby_min)
+#  44: dome_speed           u8
+#  45: fillc[7]             7 bytes padding
+# Data begins at offset 52.
 
-_SCANLINE_HDR = struct.Struct("<IIHxxIIHHHHHhBBBBBBxx")
-_SCANLINE_HDR_SIZE = _SCANLINE_HDR.size  # 40 bytes
+_SCANLINE_HDR = struct.Struct(
+    "<"
+    "I"       # packet_type          (0)
+    "I"       # len1                 (4)
+    "H"       # angle                (8)
+    "H"       # scan_length_bytes    (10)
+    "I"       # display_meters       (12)
+    "I"       # range_meters         (16)
+    "BBBB"    # gain_level[4]        (20)
+    "BBBB"    # sea_clutter[4]       (24)
+    "BBBB"    # rain_clutter[4]      (28)
+    "h"       # dome_offset          (32)
+    "B"       # ftc_mode             (34)
+    "B"       # crosstalk_onoff      (35)
+    "HH"      # fills[2]             (36)
+    "BBBB"    # timed_transmit[4]    (40)
+    "B"       # dome_speed           (44)
+    "7s"      # fillc[7]             (45)
+)
+_SCANLINE_HDR_SIZE = _SCANLINE_HDR.size  # 52 bytes
 
 def _parse_scanline(data: bytes) -> Optional[ScanlinePacket]:
     if len(data) < _SCANLINE_HDR_SIZE:
         return None
     fields = _SCANLINE_HDR.unpack_from(data, 0)
-    (frame_type, scan_length_bytes, angle,
-     range_meters, display_meters,
-     gain_level, gain_mode,
-     sea_level, sea_mode,
-     rain_clutter, dome_offset,
-     ftc, crosstalk,
-     tt_mode, tt_tx, tt_standby,
-     dome_speed) = fields
+    (packet_type, len1, angle, scan_length_bytes,
+     display_meters, range_meters,
+     gain0, gain1, gain2, gain3,
+     sea0, sea1, sea2, sea3,
+     rain0, rain1, rain2, rain3,
+     dome_offset, ftc, crosstalk,
+     fill0, fill1,
+     tt0, tt1, tt2, tt3,
+     dome_speed, fillc) = fields
 
     line_data = data[_SCANLINE_HDR_SIZE:]
-    scan_length = scan_length_bytes  # each sub-scan has this many bins
+    # scan_length_bytes is the TOTAL for all 4 sub-scans combined.
+    # Per sub-scan length = scan_length_bytes // 4.
+    scan_length = scan_length_bytes // 4
 
     return ScanlinePacket(
         angle=angle,
         scan_length=scan_length,
         range_meters=range_meters,
         display_meters=display_meters,
-        gain_level=gain_level,
-        gain_mode=gain_mode,
-        sea_clutter_level=sea_level,
-        sea_clutter_mode=sea_mode,
-        rain_clutter=rain_clutter,
+        gain_level=gain0,
+        gain_mode=gain1,
+        sea_clutter_level=sea0,
+        sea_clutter_mode=sea1,
+        rain_clutter=rain0,
         dome_offset=dome_offset,
         ftc_mode=ftc,
         crosstalk=crosstalk,
-        timed_transmit_mode=tt_mode,
-        timed_transmit_tx=tt_tx,
-        timed_transmit_standby=tt_standby,
+        timed_transmit_mode=tt0,
+        timed_transmit_tx=tt1,
+        timed_transmit_standby=tt2,
         dome_speed=dome_speed,
         line_data=line_data,
     )
 
 
+# Status packet layout (from gradar_pi rad_status_pkt):
+#   0: packet_type   u32
+#   4: len1          u32
+#   8: parm1         u16  (scanner_state)
+#  10: parm2         u16  (warmup_countdown)
+#  12: parm3         u32
+#  16: parm4         u32
+
 def _parse_status(data: bytes) -> Optional[StatusPacket]:
-    if len(data) < 8:
+    if len(data) < 12:
         return None
-    # frame_type u32, state u16, countdown u16
-    _, state, countdown = struct.unpack_from("<IHH", data, 0)
+    _, _, state, countdown = struct.unpack_from("<IIHH", data, 0)
     return StatusPacket(scanner_state=state, warmup_countdown=countdown)
 
 
@@ -256,9 +281,12 @@ def cmd_set_gain_manual(level: int) -> bytes:
     return _build_cmd(CMD_GAIN, "<I", level)
 
 
+_SEA_CLUTTER_PRESETS = {0: 0x00, 1: 0x21, 2: 0x43, 3: 0x64}
+
 def cmd_set_sea_clutter(mode: int, level: int = 0) -> bytes:
-    """mode: 0=off, 1=33%, 2=67%, 3=100%.  level for manual."""
-    return _build_cmd(CMD_SEA_CLUTTER, "<BBBB", level, mode, 0, 0)
+    """mode: 0=off, 1=33%, 2=67%, 3=100%.  level for manual override."""
+    preset_level = _SEA_CLUTTER_PRESETS.get(mode, level)
+    return _build_cmd(CMD_SEA_CLUTTER, "<BBBB", preset_level, mode, 0, 0)
 
 
 def cmd_set_rain_clutter(level: int) -> bytes:
@@ -282,5 +310,5 @@ def cmd_set_timed_transmit(mode: int, tx_min: int, standby_min: int) -> bytes:
 
 
 def cmd_set_dome_speed(fast: bool) -> bytes:
-    """fast=False → 24 rpm, fast=True → 36 rpm."""
+    """fast=False → 24 rpm, fast=True → 30 rpm."""
     return _build_cmd(CMD_DOME_SPEED, "<B", 1 if fast else 0)

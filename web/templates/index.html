@@ -14,10 +14,8 @@
                 <span class="app-title">GRADAR</span>
                 <span class="app-subtitle">GMR18 RADAR CONTROL</span>
             </div>
-            <div class="bar-center">
-                <span id="radar-state-badge" class="state-badge state-off">OFF</span>
-            </div>
             <div class="bar-right">
+                <span id="radar-state-badge" class="state-badge state-off">OFF</span>
                 <span id="connection-indicator" class="conn-indicator disconnected">
                     <span class="conn-dot"></span>
                     <span class="conn-text">DISCONNECTED</span>
@@ -120,7 +118,7 @@
                     </div>
                     <div class="control-row">
                         <label class="toggle-label">
-                            <input type="checkbox" id="chk-dome-fast"> HIGH SPEED (36 RPM)
+                            <input type="checkbox" id="chk-dome-fast"> HIGH SPEED (30 RPM)
                         </label>
                     </div>
                 </div>
@@ -139,6 +137,73 @@
                     <div class="control-row">
                         <label class="ctrl-label">Standby min</label>
                         <input type="number" id="num-tt-standby" class="ctrl-number" value="5" min="1" max="60">
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>DISPLAY</h3>
+                    <div class="control-row">
+                        <label class="ctrl-label">Scan color</label>
+                        <input type="color" id="clr-scan" class="ctrl-color" value="#00ff88">
+                    </div>
+                    <div class="control-row">
+                        <label class="ctrl-label">Brightness</label>
+                        <input type="range" id="rng-brightness" class="ctrl-slider" min="10" max="100" value="100">
+                        <span id="lbl-brightness-val" class="slider-value">100</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="ctrl-label">Persistence</label>
+                        <input type="range" id="rng-persistence" class="ctrl-slider" min="0" max="100" value="40">
+                        <span id="lbl-persistence-val" class="slider-value">40</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="ctrl-label">Trail timeout</label>
+                        <input type="range" id="rng-trail" class="ctrl-slider" min="0" max="100" value="0">
+                        <span id="lbl-trail-val" class="slider-value">OFF</span>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>RECORDING</h3>
+                    <div class="control-row">
+                        <button id="btn-rec-toggle" class="btn btn-action">REC</button>
+                        <button id="btn-rec-download" class="btn" disabled>DOWNLOAD</button>
+                    </div>
+                    <div class="control-row">
+                        <span class="status-label">Samples</span>
+                        <span class="status-value" id="rec-count">0</span>
+                    </div>
+                    <div class="control-row">
+                        <span class="status-label">Duration</span>
+                        <span class="status-value" id="rec-duration">—</span>
+                    </div>
+                </div>
+
+                <div class="panel-section" id="status-section">
+                    <h3>STATUS</h3>
+                    <div class="status-row">
+                        <span class="status-label">Radar</span>
+                        <span class="status-value" id="st-radar-state">OFF</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Connection</span>
+                        <span class="status-value" id="st-connection">DISCONNECTED</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Range</span>
+                        <span class="status-value" id="st-range">—</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Antenna</span>
+                        <span class="status-value" id="st-antenna">—</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Spokes</span>
+                        <span class="status-value" id="st-spokes">—</span>
+                    </div>
+                    <div class="status-row">
+                        <span class="status-label">Range bins</span>
+                        <span class="status-value" id="st-bins">—</span>
                     </div>
                 </div>
             </aside>
